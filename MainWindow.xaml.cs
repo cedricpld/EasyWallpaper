@@ -898,6 +898,14 @@ if(typeof Hls!=='undefined'&&Hls.isSupported()){{
     if (consentBtn) consentBtn.click();
     const v = document.querySelector('video');
     if (!v || (!v.src && v.readyState === 0)) return false;
+    if (document.querySelector('.ad-showing, .ad-interrupting')) {{
+      v.muted = true;
+      if (isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.1) {{
+        try {{ v.currentTime = v.duration; }} catch {{}}
+      }}
+      const skipBtn = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern');
+      if (skipBtn) skipBtn.click();
+    }}
     v.muted = true;
     v.loop = true;
     if (v.paused) v.play().catch(() => {{}});

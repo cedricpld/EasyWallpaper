@@ -206,6 +206,15 @@ public class WallpaperHostForm : Form
     const v = document.querySelector('video');
     if (!v || (!v.src && v.readyState === 0)) return false;
 
+    if (document.querySelector('.ad-showing, .ad-interrupting')) {
+      v.muted = true;
+      if (isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.1) {
+        try { v.currentTime = v.duration; } catch {}
+      }
+      const skipBtn = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern');
+      if (skipBtn) skipBtn.click();
+    }
+
     v.muted = true;
     v.loop = true;
     if (v.paused) v.play().catch(() => {});
@@ -247,9 +256,9 @@ public class WallpaperHostForm : Form
   } else {
     window.__ewApply();
   }
-  const timer = setInterval(() => { window.__ewApply(); }, 250);
+  const timer = setInterval(() => { window.__ewApply(); }, 400);
   setTimeout(() => {
-    clearInterval(timer);
+    if (!location.hostname.includes('youtube.com')) clearInterval(timer);
     if (!readySent) { readySent = true; window.chrome?.webview?.postMessage('ew_ready'); }
   }, 10000);
 })();";
