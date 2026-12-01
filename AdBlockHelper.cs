@@ -15,10 +15,7 @@ public static class AdBlockHelper
         "youtube.com/pagead/",
         "youtube.com/api/stats/ads",
         "youtube.com/ptracking",
-        "youtube.com/get_midroll_info",
-        "googlevideo.com/initplayback?source=youtube&oad",
-        "&adformat=",
-        "&ad_type="
+        "youtube.com/get_midroll_info"
     ];
 
     public static void Attach(CoreWebView2 core)

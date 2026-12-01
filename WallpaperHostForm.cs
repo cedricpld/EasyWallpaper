@@ -206,14 +206,19 @@ public class WallpaperHostForm : Form
     const v = document.querySelector('video');
     if (!v || (!v.src && v.readyState === 0)) return false;
 
-    if (document.querySelector('.ad-showing, .ad-interrupting')) {
+    const isAd = !!document.querySelector('.ad-showing, .ad-interrupting');
+    if (isAd) {
       v.muted = true;
+      v.loop = false;
+      try { v.playbackRate = 16; } catch {}
       const skipBtn = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern');
       if (skipBtn) skipBtn.click();
+    } else {
+      if (v.playbackRate !== 1) { try { v.playbackRate = 1; } catch {} }
+      if (!location.hostname.includes('youtube.com')) v.loop = true;
     }
 
     v.muted = true;
-    v.loop = true;
     if (v.paused) v.play().catch(() => {});
 
     v.style.setProperty('position', 'fixed', 'important');
