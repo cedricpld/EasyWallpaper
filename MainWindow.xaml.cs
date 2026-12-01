@@ -774,7 +774,6 @@ public partial class MainWindow : Window
             wv.CoreWebView2.IsMuted = true;
             wv.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
             wv.CoreWebView2.Settings.AreDevToolsEnabled = false;
-            AdBlockHelper.Attach(wv.CoreWebView2);
 
             wv.CoreWebView2.WebMessageReceived += (_, e) =>
             {
@@ -899,13 +898,32 @@ if(typeof Hls!=='undefined'&&Hls.isSupported()){{
     if (consentBtn) consentBtn.click();
     const v = document.querySelector('video');
     if (!v || (!v.src && v.readyState === 0)) return false;
+    const candidates = Array.from(document.querySelectorAll(
+      '.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button-container, .ytp-ad-skip-button-slot, .ytp-ad-skip-button-slot button, .ytp-ad-action-interstitial button, .ytp-ad-overlay-close-button, button'
+    ));
+    for (const el of candidates) {{
+      const txt = (el.innerText || el.textContent || el.getAttribute('aria-label') || '').trim();
+      const isSkipClass = el.className && typeof el.className === 'string' && /skip-ad|ad-skip|overlay-close/i.test(el.className);
+      if (isSkipClass || /^(skip|skip ad|skip ads|ignorer|ignorer l'annonce)$/i.test(txt)) {{
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {{
+          try {{
+            el.dispatchEvent(new PointerEvent('pointerdown', {{ bubbles: true, cancelable: true }}));
+            el.dispatchEvent(new MouseEvent('mousedown', {{ bubbles: true, cancelable: true }}));
+            el.dispatchEvent(new PointerEvent('pointerup', {{ bubbles: true, cancelable: true }}));
+            el.dispatchEvent(new MouseEvent('mouseup', {{ bubbles: true, cancelable: true }}));
+            el.dispatchEvent(new MouseEvent('click', {{ bubbles: true, cancelable: true }}));
+            el.click();
+          }} catch {{}}
+        }}
+      }}
+    }}
+
     const isAd = !!document.querySelector('.ad-showing, .ad-interrupting');
     if (isAd) {{
       v.muted = true;
       v.loop = false;
       try {{ v.playbackRate = 16; }} catch {{}}
-      const skipBtn = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern');
-      if (skipBtn) skipBtn.click();
     }} else {{
       if (v.playbackRate !== 1) {{ try {{ v.playbackRate = 1; }} catch {{}} }}
       if (!location.hostname.includes('youtube.com')) v.loop = true;
@@ -946,7 +964,7 @@ if(typeof Hls!=='undefined'&&Hls.isSupported()){{
     window.__ewPanBound = true;
     let drag=false, moved=false, sx=0, sy=0, sox={ox.ToString(System.Globalization.CultureInfo.InvariantCulture)}, soy={oy.ToString(System.Globalization.CultureInfo.InvariantCulture)};
     let cx=sox, cy=soy;
-    document.addEventListener('mousedown', e => {{ drag=true; moved=false; sx=e.clientX; sy=e.clientY; sox=cx; soy=cy; }}, true);
+    document.addEventListener('mousedown', e => {{ if(!e.isTrusted) return; drag=true; moved=false; sx=e.clientX; sy=e.clientY; sox=cx; soy=cy; }}, true);
     document.addEventListener('mousemove', e => {{
       if(!drag) return;
       const dx=e.clientX-sx, dy=e.clientY-sy;
@@ -959,8 +977,8 @@ if(typeof Hls!=='undefined'&&Hls.isSupported()){{
       if(v) v.style.setProperty('object-position', (cx*100).toFixed(1)+'% '+(cy*100).toFixed(1)+'%', 'important');
       window.chrome.webview.postMessage(JSON.stringify({{type:'pan', ox:cx, oy:cy}}));
     }}, true);
-    document.addEventListener('mouseup', () => {{
-      if(!drag) return;
+    document.addEventListener('mouseup', e => {{
+      if(!e.isTrusted || !drag) return;
       drag=false;
       if(!moved) window.chrome.webview.postMessage(JSON.stringify({{type:'click'}}));
     }}, true);
