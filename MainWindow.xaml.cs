@@ -872,15 +872,32 @@ if(typeof Hls!=='undefined'&&Hls.isSupported()){{
                 {
                     string oxStr = (ox * 100.0).ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
                     string oyStr = (oy * 100.0).ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
+                    string bootJs = $@"(() => {{
+  if (!location.protocol.startsWith('http')) return;
+  const inject = () => {{
+    const target = document.head || document.documentElement;
+    if (!target || document.getElementById('__ew_boot_css')) return;
+    const st = document.createElement('style');
+    st.id = '__ew_boot_css';
+    st.textContent = `
+      html, body, ytd-app {{ background: #0a0a0b !important; overflow: hidden !important; }}
+      ytd-masthead, #masthead-container, #secondary, #below, #chat, #chat-container,
+      ytd-live-chat-frame, ytd-consent-bump-v2-lightbox, tp-yt-iron-overlay-backdrop,
+      .ytp-chrome-top, .ytp-chrome-bottom, .ytp-gradient-top, .ytp-gradient-bottom,
+      .ytp-ce-element, .ytp-pause-overlay, .ytp-watermark {{ display: none !important; opacity: 0 !important; pointer-events: none !important; }}
+    `;
+    target.appendChild(st);
+  }};
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inject);
+  else inject();
+}})();";
+                    await wv.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(bootJs);
                     string injectJs = $@"(() => {{
   const apply = () => {{
-    if (location.hostname.includes('consent.youtube.com')) {{
-      const btn = document.querySelector('form[action*=""save""] button, button[aria-label*=""Refuser""], button[aria-label*=""Reject""]');
-      if (btn) btn.click();
-      return false;
-    }}
+    const consentBtn = Array.from(document.querySelectorAll('button')).find(b => /reject all|tout refuser/i.test(b.innerText || b.getAttribute('aria-label') || ''));
+    if (consentBtn) consentBtn.click();
     const v = document.querySelector('video');
-    if (!v || !v.src && v.readyState === 0) return false;
+    if (!v || (!v.src && v.readyState === 0)) return false;
     v.muted = true;
     v.loop = true;
     if (v.paused) v.play().catch(() => {{}});
@@ -903,15 +920,17 @@ if(typeof Hls!=='undefined'&&Hls.isSupported()){{
       p.style.setProperty('filter', 'none', 'important');
       p.style.setProperty('perspective', 'none', 'important');
       p.style.setProperty('contain', 'none', 'important');
+      p.style.setProperty('isolation', 'auto', 'important');
+      p.style.setProperty('z-index', 'auto', 'important');
       p.style.setProperty('overflow', 'visible', 'important');
       p = p.parentElement;
     }}
-    return true;
+    if (v.readyState >= 2 && document.body) document.body.style.setProperty('opacity', '1', 'important');
+    return v.readyState >= 2;
   }};
-  if (!apply()) {{
-    const t = setInterval(() => {{ if (apply()) clearInterval(t); }}, 300);
-    setTimeout(() => clearInterval(t), 15000);
-  }}
+  apply();
+  const t = setInterval(() => {{ apply(); }}, 250);
+  setTimeout(() => {{ clearInterval(t); if (document.body) document.body.style.setProperty('opacity', '1', 'important'); }}, 15000);
   if (!window.__ewPanBound) {{
     window.__ewPanBound = true;
     let drag=false, moved=false, sx=0, sy=0, sox={ox.ToString(System.Globalization.CultureInfo.InvariantCulture)}, soy={oy.ToString(System.Globalization.CultureInfo.InvariantCulture)};
@@ -936,6 +955,10 @@ if(typeof Hls!=='undefined'&&Hls.isSupported()){{
     }}, true);
   }}
 }})();";
+                    wv.CoreWebView2.DOMContentLoaded += async (_, _) =>
+                    {
+                        try { await wv.CoreWebView2.ExecuteScriptAsync(injectJs); } catch { }
+                    };
                     wv.CoreWebView2.NavigationCompleted += async (_, _) =>
                     {
                         try { await wv.CoreWebView2.ExecuteScriptAsync(injectJs); } catch { }

@@ -176,18 +176,40 @@ public class WallpaperHostForm : Form
         string ox = (Math.Clamp(offsetX, 0.0, 1.0) * 100.0).ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
         string oy = (Math.Clamp(offsetY, 0.0, 1.0) * 100.0).ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
         string cssFilter = BuildCssFilter(softness);
-        return $@"(() => {{
-  const apply = () => {{
-    if (location.hostname.includes('consent.youtube.com')) {{
-      const btn = document.querySelector('form[action*=""save""] button, button[aria-label*=""Refuser""], button[aria-label*=""Reject""]');
-      if (btn) btn.click();
-      return false;
-    }}
+        return $"window.__ewCfg={{fit:'{objectFit}',pos:'{ox}% {oy}%',filter:'{cssFilter}'}}; if(window.__ewApply) window.__ewApply();";
+    }
+
+    private const string DocumentStartVideoScript = @"(() => {
+  if (!location.protocol.startsWith('http')) return;
+  let readySent = false;
+  const injectCss = () => {
+    const target = document.head || document.documentElement;
+    if (!target || document.getElementById('__ew_boot_css')) return;
+    const hideCss = document.createElement('style');
+    hideCss.id = '__ew_boot_css';
+    hideCss.textContent = `
+      html, body, ytd-app { background: #000 !important; overflow: hidden !important; }
+      ytd-masthead, #masthead-container, #secondary, #below, #chat, #chat-container,
+      ytd-live-chat-frame, ytd-consent-bump-v2-lightbox, tp-yt-iron-overlay-backdrop,
+      .ytp-chrome-top, .ytp-chrome-bottom, .ytp-gradient-top, .ytp-gradient-bottom,
+      .ytp-ce-element, .ytp-pause-overlay, .ytp-watermark { display: none !important; opacity: 0 !important; pointer-events: none !important; }
+    `;
+    target.appendChild(hideCss);
+  };
+
+  window.__ewApply = () => {
+    injectCss();
+    const cfg = window.__ewCfg || { fit: 'cover', pos: '50.0% 50.0%', filter: 'none' };
+    const consentBtn = Array.from(document.querySelectorAll('button')).find(b => /reject all|tout refuser/i.test(b.innerText || b.getAttribute('aria-label') || ''));
+    if (consentBtn) consentBtn.click();
+
     const v = document.querySelector('video');
-    if (!v || !v.src && v.readyState === 0) return false;
+    if (!v || (!v.src && v.readyState === 0)) return false;
+
     v.muted = true;
     v.loop = true;
-    if (v.paused) v.play().catch(() => {{}});
+    if (v.paused) v.play().catch(() => {});
+
     v.style.setProperty('position', 'fixed', 'important');
     v.style.setProperty('top', '0', 'important');
     v.style.setProperty('left', '0', 'important');
@@ -195,27 +217,42 @@ public class WallpaperHostForm : Form
     v.style.setProperty('height', '100vh', 'important');
     v.style.setProperty('max-width', 'none', 'important');
     v.style.setProperty('max-height', 'none', 'important');
-    v.style.setProperty('object-fit', '{objectFit}', 'important');
-    v.style.setProperty('object-position', '{ox}% {oy}%', 'important');
-    v.style.setProperty('filter', '{cssFilter}', 'important');
+    v.style.setProperty('object-fit', cfg.fit, 'important');
+    v.style.setProperty('object-position', cfg.pos, 'important');
+    v.style.setProperty('filter', cfg.filter, 'important');
     v.style.setProperty('z-index', '2147483647', 'important');
     v.style.setProperty('background', '#000', 'important');
+
     let p = v.parentElement;
-    while (p && p !== document.documentElement) {{
+    while (p && p !== document.documentElement) {
       p.style.setProperty('transform', 'none', 'important');
       p.style.setProperty('filter', 'none', 'important');
       p.style.setProperty('perspective', 'none', 'important');
       p.style.setProperty('contain', 'none', 'important');
+      p.style.setProperty('isolation', 'auto', 'important');
+      p.style.setProperty('z-index', 'auto', 'important');
       p.style.setProperty('overflow', 'visible', 'important');
       p = p.parentElement;
-    }}
-    return true;
-  }};
-  apply();
-  const t = setInterval(apply, 500);
-  setTimeout(() => clearInterval(t), 20000);
-}})();";
     }
+
+    if (v.readyState >= 2 && !readySent) {
+      readySent = true;
+      window.chrome?.webview?.postMessage('ew_ready');
+    }
+    return v.readyState >= 2;
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => window.__ewApply());
+  } else {
+    window.__ewApply();
+  }
+  const timer = setInterval(() => { window.__ewApply(); }, 250);
+  setTimeout(() => {
+    clearInterval(timer);
+    if (!readySent) { readySent = true; window.chrome?.webview?.postMessage('ew_ready'); }
+  }, 10000);
+})();";
 
     private void ShowVideoUrl(string url, WallpaperFitMode fitMode, bool muteAudio, double offsetX, double offsetY, double softness)
     {
@@ -293,7 +330,7 @@ public class WallpaperHostForm : Form
             };
             Controls.Add(_webView);
         }
-        _webView.Visible = true;
+        _webView.Visible = isHtml;
         _webView.BringToFront();
 
         if (!_webReady)
@@ -301,12 +338,27 @@ public class WallpaperHostForm : Form
             _pendingUrl = isHtml ? "HTML:" + target : target;
             try
             {
-                string userData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CGWallpaper", "WebView2");
+                string userData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EasyWallpaper", "WebView2");
                 var env = await CoreWebView2Environment.CreateAsync(null, userData);
                 await _webView.EnsureCoreWebView2Async(env);
                 _webView.CoreWebView2.IsMuted = muteAudio;
                 _webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
                 _webView.CoreWebView2.Settings.AreDevToolsEnabled = false;
+                _webView.CoreWebView2.WebMessageReceived += (_, e) =>
+                {
+                    if (e.TryGetWebMessageAsString() == "ew_ready" && _webView != null)
+                    {
+                        BeginInvoke(() => { if (_webView != null) _webView.Visible = true; });
+                    }
+                };
+                await _webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(DocumentStartVideoScript);
+                _webView.CoreWebView2.DOMContentLoaded += async (_, _) =>
+                {
+                    if (!string.IsNullOrEmpty(_webInjectJs) && _webView?.CoreWebView2 != null)
+                    {
+                        try { await _webView.CoreWebView2.ExecuteScriptAsync(_webInjectJs); } catch { }
+                    }
+                };
                 _webView.CoreWebView2.NavigationCompleted += async (_, _) =>
                 {
                     if (!string.IsNullOrEmpty(_webInjectJs) && _webView?.CoreWebView2 != null)
