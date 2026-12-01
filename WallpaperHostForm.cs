@@ -178,10 +178,16 @@ public class WallpaperHostForm : Form
         string cssFilter = BuildCssFilter(softness);
         return $@"(() => {{
   const apply = () => {{
+    if (location.hostname.includes('consent.youtube.com')) {{
+      const btn = document.querySelector('form[action*=""save""] button, button[aria-label*=""Refuser""], button[aria-label*=""Reject""]');
+      if (btn) btn.click();
+      return false;
+    }}
     const v = document.querySelector('video');
-    if (!v) return false;
+    if (!v || !v.src && v.readyState === 0) return false;
     v.muted = true;
-    v.play().catch(() => {{}});
+    v.loop = true;
+    if (v.paused) v.play().catch(() => {{}});
     v.style.setProperty('position', 'fixed', 'important');
     v.style.setProperty('top', '0', 'important');
     v.style.setProperty('left', '0', 'important');
@@ -205,10 +211,9 @@ public class WallpaperHostForm : Form
     }}
     return true;
   }};
-  if (!apply()) {{
-    const t = setInterval(() => {{ if (apply()) clearInterval(t); }}, 300);
-    setTimeout(() => clearInterval(t), 15000);
-  }}
+  apply();
+  const t = setInterval(apply, 500);
+  setTimeout(() => clearInterval(t), 20000);
 }})();";
     }
 

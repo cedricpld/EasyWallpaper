@@ -874,10 +874,16 @@ if(typeof Hls!=='undefined'&&Hls.isSupported()){{
                     string oyStr = (oy * 100.0).ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
                     string injectJs = $@"(() => {{
   const apply = () => {{
+    if (location.hostname.includes('consent.youtube.com')) {{
+      const btn = document.querySelector('form[action*=""save""] button, button[aria-label*=""Refuser""], button[aria-label*=""Reject""]');
+      if (btn) btn.click();
+      return false;
+    }}
     const v = document.querySelector('video');
-    if (!v) return false;
+    if (!v || !v.src && v.readyState === 0) return false;
     v.muted = true;
-    v.play().catch(() => {{}});
+    v.loop = true;
+    if (v.paused) v.play().catch(() => {{}});
     v.style.setProperty('position', 'fixed', 'important');
     v.style.setProperty('top', '0', 'important');
     v.style.setProperty('left', '0', 'important');

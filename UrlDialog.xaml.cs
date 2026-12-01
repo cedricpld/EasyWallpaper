@@ -101,11 +101,11 @@ public partial class UrlDialog : Window
 
     private static string NormalizeWebUrl(string url)
     {
-        var m = Regex.Match(url, @"(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/live/)([A-Za-z0-9_-]{11})");
+        var m = Regex.Match(url, @"(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/live/|youtube\.com/embed/)([A-Za-z0-9_-]{11})");
         if (m.Success)
         {
             string id = m.Groups[1].Value;
-            return $"https://www.youtube.com/embed/{id}?autoplay=1&mute=1&controls=0&loop=1&playlist={id}&rel=0";
+            return $"https://www.youtube.com/watch?v={id}";
         }
         return url;
     }
