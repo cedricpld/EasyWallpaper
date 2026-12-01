@@ -208,9 +208,6 @@ public class WallpaperHostForm : Form
 
     if (document.querySelector('.ad-showing, .ad-interrupting')) {
       v.muted = true;
-      if (isFinite(v.duration) && v.duration > 0 && v.currentTime < v.duration - 0.1) {
-        try { v.currentTime = v.duration; } catch {}
-      }
       const skipBtn = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern');
       if (skipBtn) skipBtn.click();
     }
@@ -353,6 +350,7 @@ public class WallpaperHostForm : Form
                 _webView.CoreWebView2.IsMuted = muteAudio;
                 _webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
                 _webView.CoreWebView2.Settings.AreDevToolsEnabled = false;
+                AdBlockHelper.Attach(_webView.CoreWebView2);
                 _webView.CoreWebView2.WebMessageReceived += (_, e) =>
                 {
                     if (e.TryGetWebMessageAsString() == "ew_ready" && _webView != null)
